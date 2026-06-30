@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.venv/
+
+# Model & Data files (too large for GitHub)
+data/*.pkl
+data/*.db
+
+# Logs & Results
+*.log
+distributed-experiment/logs/
+distributed-experiment/results/
+integration/benchmark_results/
+distributed-experiment/data_shards/
+
+# IDE
+.vscode/
+.idea/
+*.swp

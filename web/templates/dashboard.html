@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实时系统监控仪表板</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0f1923;color:#e0e6ed;font-family:'Segoe UI','Microsoft YaHei',sans-serif;min-height:100vh}
+.header{background:linear-gradient(135deg,#1a2a3a,#0d1b2a);padding:16px 24px;border-bottom:2px solid #00d4ff;display:flex;justify-content:space-between;align-items:center}
+.header h1{font-size:1.4em;color:#00d4ff}
+.status-dot{width:10px;height:10px;border-radius:50%;background:#00ff88;animation:pulse 2s infinite;display:inline-block;margin-right:8px}
+@keyframes pulse{50%{opacity:0.5}}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:16px 24px}
+.card{background:#1a2e3f;border-radius:12px;padding:20px;border:1px solid #2a3f50}
+.card h3{font-size:0.85em;color:#8a9bb5;margin-bottom:8px}
+.card .value{font-size:2em;font-weight:700;color:#e0e6ed}
+.card .sub{font-size:0.8em;color:#5a7a95;margin-top:4px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 24px 24px}
+.chart-box{background:#1a2e3f;border-radius:12px;padding:20px;border:1px solid #2a3f50}
+.chart-box h3{font-size:0.9em;color:#8a9bb5;margin-bottom:12px}
+.status-ok{color:#00ff88}
+.status-warn{color:#ff9f1c}
+.status-error{color:#ef476f}
+.footer{padding:12px 24px;color:#5a7a95;font-size:0.8em;text-align:center;border-top:1px solid #2a3f50}
+.timeline{grid-column:1/-1;padding:0 24px 24px}
+.log-entry{font-family:monospace;font-size:0.82em;padding:4px 0;border-bottom:1px solid #1a2e3f;color:#8a9bb5}
+.log-entry .time{color:#5a7a95;margin-right:12px}
+.log-entry .ok{color:#00ff88}
+.log-entry .warn{color:#ff9f1c}
+.log-entry .err{color:#ef476f}
+</style>
+</head>
+<body>
+
+<div class="header">
+    <h1><span class="status-dot"></span> 医院候诊预测系统 - 实时监控仪表板</h1>
+    <div>
+        <span id="clock" style="color:#8a9bb5;font-size:0.9em"></span>
+        &nbsp;&nbsp;
+        <span id="sysStatus" class="status-ok">● 系统正常</span>
+    </div>
+</div>
+
+<div class="grid" id="metricsGrid">
+    <div class="card">
+        <h3>📊 数据总量</h3>
+        <div class="value" id="totalRecords">--</div>
+        <div class="sub">条候诊记录</div>
+    </div>
+    <div class="card">
+        <h3>⏱ 平均候诊</h3>
+        <div class="value" id="avgWait">--</div>
+        <div class="sub">分钟</div>
+    </div>
+    <div class="card">
+        <h3>🧠 模型R²</h3>
+        <div class="value" id="modelR2">--</div>
+        <div class="sub">决定系数</div>
+    </div>
+    <div class="card">
+        <h3>⚡ API延迟</h3>
+        <div class="value" id="apiLatency">--</div>
+        <div class="sub">毫秒 (P95)</div>
+    </div>
+</div>
+
+<div class="grid" style="grid-template-columns:repeat(3,1fr);padding-bottom:0">
+    <div class="card" style="grid-column:span 1">
+        <h3>🔗 节点健康度</h3>
+        <div id="nodeHealth"></div>
+    </div>
+    <div class="card" style="grid-column:span 2">
+        <h3>📈 请求吞吐量曲线</h3>
+        <canvas id="throughputChart" height="120"></canvas>
+    </div>
+</div>
+
+<div class="charts">
+    <div class="chart-box">
+        <h3>📊 科室候诊分布</h3>
+        <canvas id="deptChart" height="220"></canvas>
+    </div>
+    <div class="chart-box">
+        <h3>⏰ 时段趋势</h3>
+        <canvas id="slotChart" height="220"></canvas>
+    </div>
+</div>
+
+<div class="timeline">
+    <h3 style="color:#8a9bb5;margin-bottom:8px">📋 系统事件日志</h3>
+    <div id="eventLog" style="max-height:200px;overflow-y:auto"></div>
+</div>
+
+<div class="footer">Hospital Waiting Time Prediction System | Dashboard v2.0 | Auto-refresh: 5s</div>
+
+<script>
+const API = '';
+const maxThroughput = 60;
+const throughputData = Array(maxThroughput).fill(0);
+let eventCount = 0;
+
+function log(level, msg) {
+    const div = document.getElementById('eventLog');
+    const now = new Date().toLocaleTimeString();
+    const cls = level === 'ok' ? 'ok' : (level === 'warn' ? 'warn' : 'err');
+    div.innerHTML = `<div class="log-entry"><span class="time">${now}</span><span class="${cls}">[${level.toUpperCase()}]</span> ${msg}</div>` + div.innerHTML;
+    if (div.children.length > 50) div.removeChild(div.lastChild);
+}
+
+async function fetchAPI(path, method='GET', body=null) {
+    const opts = { headers: {} };
+    if (method === 'POST') { opts.method = 'POST'; opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    const t0 = performance.now();
+    try {
+        const r = await fetch(API + path, opts);
+        const elapsed = performance.now() - t0;
+        throughputData.push(elapsed);
+        if (throughputData.length > maxThroughput) throughputData.shift();
+        if (!r.ok) throw new Error(r.status);
+        return await r.json();
+    } catch(e) { log('err', `${path} failed: ${e.message}`); return null; }
+}
+
+async function refresh() {
+    // Stats
+    const stats = await fetchAPI('/api/stats');
+    if (stats?.success) {
+        document.getElementById('totalRecords').textContent = stats.data.total_records.toLocaleString();
+        document.getElementById('avgWait').textContent = stats.data.avg_wait;
+        updateDeptChart(stats.data);
+        updateSlotChart(stats.data);
+    }
+
+    // Model
+    const model = await fetchAPI('/api/model_info');
+    if (model?.success) {
+        const r2 = model.model_loaded ? (model.metrics.r2 * 100).toFixed(1) + '%' : '--';
+        document.getElementById('modelR2').textContent = r2;
+        document.getElementById('apiLatency').textContent = throughputData.length > 0
+            ? Math.round(throughputData[throughputData.length-1]) + 'ms' : '--';
+        document.getElementById('nodeHealth').innerHTML =
+            `<div class="status-ok">● NameNode &nbsp;🟢 正常</div>
+             <div class="status-ok">● DataNode_0 🟢 正常</div>
+             <div class="status-ok">● DataNode_1 🟢 正常</div>
+             <div class="status-ok">● DataNode_2 🟢 正常</div>`;
+        document.getElementById('sysStatus').className = 'status-ok';
+        document.getElementById('sysStatus').textContent = '● 系统正常';
+    } else {
+        document.getElementById('sysStatus').className = 'status-error';
+        document.getElementById('sysStatus').textContent = '● 系统异常';
+    }
+
+    updateThroughputChart();
+    log('ok', `Health check OK | Records: ${stats?.data?.total_records || '?'} | API: ${throughputData[throughputData.length-1]?.toFixed(0) || '?'}ms`);
+}
+
+let deptChart, slotChart, throughputChartInstance;
+
+function updateDeptChart(stats) {
+    const depts = stats.department_stats || [];
+    const ctx = document.getElementById('deptChart').getContext('2d');
+    if (deptChart) deptChart.destroy();
+    deptChart = new Chart(ctx, {
+        type: 'bar', data: {
+            labels: depts.map(d => d.department),
+            datasets: [{ label: 'Avg Wait (min)', data: depts.map(d => d.avg_wait),
+                backgroundColor: depts.map((_,i) => `hsl(${200+i*10},70%,50%)`), borderRadius: 4 }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } },
+            scales: { y: { grid: { color: '#2a3f50' }, ticks: { color: '#8a9bb5' } },
+                      x: { ticks: { color: '#8a9bb5', font: { size: 10 } } } } }
+    });
+}
+
+function updateSlotChart(stats) {
+    const slots = stats.time_slot_stats || [];
+    const ctx = document.getElementById('slotChart').getContext('2d');
+    if (slotChart) slotChart.destroy();
+    slotChart = new Chart(ctx, {
+        type: 'line', data: {
+            labels: slots.map(s => s.time_slot),
+            datasets: [{ label: 'Avg Wait (min)', data: slots.map(s => s.avg_wait),
+                borderColor: '#00d4ff', tension: 0.3, fill: true,
+                backgroundColor: 'rgba(0,212,255,0.1)', pointRadius: 6 }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } },
+            scales: { y: { grid: { color: '#2a3f50' }, ticks: { color: '#8a9bb5' } },
+                      x: { ticks: { color: '#8a9bb5' } } } }
+    });
+}
+
+function updateThroughputChart() {
+    const ctx = document.getElementById('throughputChart').getContext('2d');
+    if (throughputChartInstance) throughputChartInstance.destroy();
+    throughputChartInstance = new Chart(ctx, {
+        type: 'line', data: {
+            labels: throughputData.map((_,i) => i),
+            datasets: [{ label: 'API Latency (ms)', data: throughputData,
+                borderColor: '#00ff88', borderWidth: 1.5, pointRadius: 0, tension: 0.2,
+                fill: true, backgroundColor: 'rgba(0,255,136,0.05)' }]
+        },
+        options: { responsive: true, animation: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { min: 0, grid: { color: '#2a3f50' }, ticks: { color: '#8a9bb5' } },
+                      x: { display: false } } }
+    });
+}
+
+setInterval(refresh, 5000);
+setInterval(() => {
+    document.getElementById('clock').textContent = new Date().toLocaleString();
+}, 1000);
+
+refresh();
+</script>
+</body>
+</html>

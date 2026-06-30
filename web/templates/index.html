@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}医院候诊时间预测与优化系统{% endblock %}
+
+{% block content %}
+<!-- 顶部导航 -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="#">
+            <i class="bi bi-hospital"></i> 医院候诊时间预测与优化系统
+        </a>
+        <span class="badge bg-light text-primary" id="modelStatus">模型加载中...</span>
+    </div>
+</nav>
+
+<div class="container-fluid mt-3">
+
+    <!-- 数据总览卡片 -->
+    <div class="row g-3 mb-3" id="statsCards">
+        <div class="col-md-3">
+            <div class="card stat-card bg-gradient-primary text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title mb-1 opacity-75">数据记录总数</h6>
+                            <h3 class="mb-0" id="totalRecords">--</h3>
+                        </div>
+                        <i class="bi bi-database fs-1 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card bg-gradient-success text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title mb-1 opacity-75">平均候诊时间</h6>
+                            <h3 class="mb-0" id="avgWait">-- <small>分钟</small></h3>
+                        </div>
+                        <i class="bi bi-clock fs-1 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card bg-gradient-warning text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title mb-1 opacity-75">最忙科室</h6>
+                            <h5 class="mb-0" id="busiestDept">--</h5>
+                        </div>
+                        <i class="bi bi-activity fs-1 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card bg-gradient-info text-white h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title mb-1 opacity-75">模型 R² 评分</h6>
+                            <h3 class="mb-0" id="modelR2">--</h3>
+                        </div>
+                        <i class="bi bi-cpu fs-1 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主要内容区域 -->
+    <div class="row g-3">
+        <!-- 左侧：预测面板 -->
+        <div class="col-lg-5">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white border-bottom">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-graph-up text-primary"></i> 候诊时间预测
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form id="predictForm">
+                        <div class="mb-3">
+                            <label class="form-label">就诊科室</label>
+                            <select class="form-select" id="predDept" required>
+                                <option value="">请选择科室...</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">就诊日期</label>
+                            <input type="date" class="form-control" id="predDate" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">就诊时段</label>
+                            <select class="form-select" id="predSlot">
+                                <option value="上午">上午 (8:00-12:00)</option>
+                                <option value="下午">下午 (13:00-17:00)</option>
+                                <option value="晚间">晚间 (17:00-20:00)</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">医院等级</label>
+                            <select class="form-select" id="predLevel">
+                                <option value="三甲">三甲医院</option>
+                                <option value="二甲">二甲医院</option>
+                                <option value="社区">社区医院</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">预计预约人数</label>
+                            <input type="range" class="form-range" id="predBooked" min="5" max="80" value="30">
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">少 (5人)</small>
+                                <small class="text-muted fw-bold" id="bookedVal">30人</small>
+                                <small class="text-muted">多 (80人)</small>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100" id="predictBtn">
+                            <i class="bi bi-search"></i> 开始预测
+                        </button>
+                    </form>
+
+                    <!-- 预测结果 -->
+                    <div class="mt-4 d-none" id="predictResult">
+                        <hr>
+                        <h6><i class="bi bi-bar-chart-steps"></i> 预测结果</h6>
+                        <div class="text-center py-3" id="predictContent"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：优化建议面板 -->
+        <div class="col-lg-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white border-bottom">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-lightbulb text-warning"></i> 就诊优化建议
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">目标科室</label>
+                            <select class="form-select" id="optDept">
+                                <option value="">请选择...</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">就诊日期</label>
+                            <input type="date" class="form-control" id="optDate">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">医院等级</label>
+                            <select class="form-select" id="optLevel">
+                                <option value="三甲">三甲医院</option>
+                                <option value="二甲">二甲医院</option>
+                                <option value="社区">社区医院</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <button class="btn btn-warning w-100" id="optimizeBtn">
+                                <i class="bi bi-stars"></i> 获取优化建议
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 优化结果 -->
+                    <div class="mt-4 d-none" id="optimizeResult">
+                        <hr>
+                        <div id="optimizeContent"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图表区域 -->
+    <div class="row g-3 mt-3 mb-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0"><i class="bi bi-bar-chart"></i> 各科室平均候诊时间对比</h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="deptChart" height="320"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0"><i class="bi bi-graph-up-arrow"></i> 不同时段候诊趋势</h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="slotChart" height="320"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模型信息 -->
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0"><i class="bi bi-diagram-3"></i> 模型特征重要性分析</h6>
+                </div>
+                <div class="card-body text-center">
+                    <img src="/data/feature_importance.png" alt="特征重要性"
+                         class="img-fluid rounded" style="max-height: 350px;"
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    <p class="text-muted d-none">模型训练完成后将显示特征重要性图</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast 提示 -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+    <div id="toast" class="toast align-items-center text-white border-0" role="alert">
+        <div class="d-flex">
+            <div class="toast-body" id="toastMsg"></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    </div>
+</div>
+
+<!-- 加载遮罩 (纯CSS, 不依赖Bootstrap JS) -->
+<div id="loadingOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%;
+    background:rgba(0,0,0,0.5); z-index:9999; justify-content:center; align-items:center;">
+    <div style="text-align:center; color:white;">
+        <div style="width:3rem;height:3rem;border:4px solid rgba(255,255,255,0.3);
+            border-top-color:white; border-radius:50%; animation:spin 0.8s linear infinite; margin:0 auto 1rem;"></div>
+        <p>处理中...</p>
+    </div>
+</div>
+<style>
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+{% endblock %}

@@ -1,0 +1,227 @@
+/* ========== 全局样式 ========== */
+:root {
+    --primary: #4361ee;
+    --success: #06d6a0;
+    --warning: #ff9f1c;
+    --danger: #ef476f;
+    --info: #4cc9f0;
+    --dark: #1a1a2e;
+}
+
+body {
+    background: linear-gradient(135deg, #f5f7fa 0%, #e4e9f2 100%);
+    min-height: 100vh;
+    font-family: 'Segoe UI', -apple-system, 'Microsoft YaHei', sans-serif;
+}
+
+/* ========== 导航栏 ========== */
+.navbar {
+    background: linear-gradient(135deg, #4361ee, #3a0ca3) !important;
+}
+
+.navbar-brand {
+    font-weight: 700;
+    font-size: 1.2rem;
+}
+
+/* ========== 统计卡片 ========== */
+.stat-card {
+    border: none;
+    border-radius: 16px;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    cursor: default;
+}
+
+.stat-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15) !important;
+}
+
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #4361ee, #3a0ca3);
+}
+
+.bg-gradient-success {
+    background: linear-gradient(135deg, #06d6a0, #048a6e);
+}
+
+.bg-gradient-warning {
+    background: linear-gradient(135deg, #ff9f1c, #e07c00);
+}
+
+.bg-gradient-info {
+    background: linear-gradient(135deg, #4cc9f0, #1a9fc4);
+}
+
+.stat-card .card-title {
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.stat-card h3 {
+    font-weight: 700;
+}
+
+/* ========== 卡片 ========== */
+.card {
+    border: none;
+    border-radius: 16px;
+    transition: box-shadow 0.3s ease;
+}
+
+.card:hover {
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08) !important;
+}
+
+.card-header {
+    border-radius: 16px 16px 0 0 !important;
+}
+
+/* ========== 表单 ========== */
+.form-select:focus, .form-control:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.2rem rgba(67, 97, 238, 0.15);
+}
+
+.form-range::-webkit-slider-thumb {
+    background: var(--primary);
+}
+
+.form-range::-moz-range-thumb {
+    background: var(--primary);
+}
+
+/* ========== 预测结果 ========== */
+.prediction-circle {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 700;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+    animation: pulseIn 0.6s ease-out;
+}
+
+.prediction-circle .wait-time {
+    font-size: 2.2rem;
+    line-height: 1;
+}
+
+.prediction-circle .wait-unit {
+    font-size: 0.9rem;
+    opacity: 0.9;
+}
+
+@keyframes pulseIn {
+    0% { transform: scale(0.3); opacity: 0; }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+.wait-level-badge {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-top: 8px;
+}
+
+/* ========== 优化建议 ========== */
+.recommendation-card {
+    border: 2px solid #e9ecef;
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 8px;
+    transition: all 0.3s ease;
+    cursor: default;
+}
+
+.recommendation-card:hover {
+    border-color: var(--primary);
+    background: #f8f9ff;
+}
+
+.recommendation-card.best {
+    border-color: var(--success);
+    background: linear-gradient(135deg, #f0fff8, #e6fff5);
+}
+
+.recommendation-card .rank-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: white;
+}
+
+.tip-item {
+    padding: 10px 14px;
+    margin-bottom: 6px;
+    border-radius: 10px;
+    background: #f8f9fa;
+    border-left: 4px solid var(--primary);
+    transition: transform 0.2s ease;
+}
+
+.tip-item:hover {
+    transform: translateX(4px);
+}
+
+.tip-item .tip-type {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--primary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* ========== 图表容器 ========== */
+canvas {
+    max-height: 320px;
+}
+
+/* ========== 响应式 ========== */
+@media (max-width: 768px) {
+    .stat-card h3 {
+        font-size: 1.3rem;
+    }
+    .prediction-circle {
+        width: 100px;
+        height: 100px;
+    }
+    .prediction-circle .wait-time {
+        font-size: 1.6rem;
+    }
+    .navbar-brand {
+        font-size: 0.95rem;
+    }
+}
+
+/* ========== Toast ========== */
+.toast {
+    border-radius: 12px;
+}
+
+/* ========== 自定义滚动条 ========== */
+::-webkit-scrollbar {
+    width: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #a1a1a1;
+}
